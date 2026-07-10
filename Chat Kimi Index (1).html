@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Working-Capital Credit Scorecard for Merchants</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#0f172a',
+            secondary: '#1e293b',
+            accent: '#3b82f6',
+            success: '#10b981',
+            warning: '#f59e0b',
+            danger: '#ef4444',
+            info: '#06b6d4'
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+    body { font-family: 'Inter', sans-serif; background: #0f172a; }
+    .glass { background: rgba(30,41,59,0.7); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.05); }
+    .card-hover { transition: all 0.3s ease; }
+    .card-hover:hover { transform: translateY(-2px); box-shadow: 0 10px 40px rgba(0,0,0,0.3); }
+    .grade-A { background: linear-gradient(135deg, #10b981, #059669); }
+    .grade-B { background: linear-gradient(135deg, #3b82f6, #2563eb); }
+    .grade-C { background: linear-gradient(135deg, #f59e0b, #d97706); }
+    .grade-D { background: linear-gradient(135deg, #ef4444, #dc2626); }
+    .grade-E { background: linear-gradient(135deg, #7c3aed, #6d28d9); }
+    .status-approved { background: #10b981; }
+    .status-review { background: #f59e0b; }
+    .status-rejected { background: #ef4444; }
+    .progress-bar { transition: width 1s ease-in-out; }
+    ::-webkit-scrollbar { width: 8px; }
+    ::-webkit-scrollbar-track { background: #1e293b; }
+    ::-webkit-scrollbar-thumb { background: #475569; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+    .fade-in { animation: fadeIn 0.5s ease-in; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .merchant-row { transition: background 0.2s; }
+    .merchant-row:hover { background: rgba(59,130,246,0.08); }
+    .modal-overlay { background: rgba(0,0,0,0.7); backdrop-filter: blur(4px); }
+  </style>
+</head>
+<body class="text-gray-100 min-h-screen">
+
+  <!-- Navbar -->
+  <nav class="glass fixed top-0 left-0 right-0 z-50 px-6 py-4">
+    <div class="max-w-7xl mx-auto flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-cyan-400 flex items-center justify-center">
+          <i class="fas fa-chart-line text-white text-lg"></i>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold text-white">CreditScore Pro</h1>
+          <p class="text-xs text-gray-400">Working-Capital Credit Scorecard for Merchants</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-4">
+        <span class="text-sm text-gray-400"><i class="fas fa-database mr-1"></i> Synthetic Data</span>
+        <span class="text-sm text-gray-400"><i class="fas fa-clock mr-1"></i> <span id="currentTime"></span></span>
+      </div>
+    </div>
+  </nav>
+
+  <div class="max-w-7xl mx-auto pt-24 pb-12 px-6">
+
+    <!-- KPI Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      <div class="glass rounded-2xl p-5 card-hover">
+        <div class="flex items-center justify-between mb-3">
+          <span class="text-gray-400 text-sm font-medium">Total Merchants</span>
+          <div class="w-8 h-8 rounded-lg bg-blue-500/20 flex items-center justify-center"><i class="fas fa-store text-blue-400 text-sm"></i></div>
+        </div>
+        <div class="text-3xl font-bold text-white" id="totalMerchants">0</div>
+        <div class="text-xs text-gray-500 mt-1">Across all segments</div>
+      </div>
+      <div class="glass rounded-2xl p-5 card-hover">
+        <div class="flex items-center justify-between mb-3">
+          <span class="text-gray-400 text-sm font-medium">Avg Credit Limit</span>
+          <div class="w-8 h-8 rounded-lg bg-emerald-500/20 flex items-center justify-center"><i class="fas fa-wallet text-emerald-400 text-sm"></i></div>
+        </div>
+        <div class="text-3xl font-bold text-white" id="avgCreditLimit">$0</div>
+        <div class="text-xs text-gray-500 mt-1">Per approved merchant</div>
+      </div>
+      <div class="glass rounded-2xl p-5 card-hover">
+        <div class="flex items-center justify-between mb-3">
+          <span class="text-gray-400 text-sm font-medium">Approval Rate</span>
+          <div class="w-8 h-8 rounded-lg bg-emerald-500/20 flex items-center justify-center"><i class="fas fa-check-circle text-emerald-400 text-sm"></i></div>
+        </div>
+        <div class="text-3xl font-bold text-white" id="approvalRate">0%</div>
+        <div class="text-xs text-gray-500 mt-1">Of total applications</div>
+      </div>
+      <div class="glass rounded-2xl p-5 card-hover">
+        <div class="flex items-center justify-between mb-3">
+          <span class="text-gray-400 text-sm font-medium">Portfolio Risk</span>
+          <div class="w-8 h-8 rounded-lg bg-amber-500/20 flex items-center justify-center"><i class="fas fa-shield-alt text-amber-400 text-sm"></i></div>
+        </div>
+        <div class="text-3xl font-bold text-white" id="portfolioRisk">Low</div>
+        <div class="text-xs text-gray-500 mt-1">Weighted average grade</div>
+      </div>
+    </div>
+
+    <!-- Charts Row -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
+      <div class="glass rounded-2xl p-5 lg:col-span-1">
+        <h3 class="text-sm font-semibold text-gray-300 mb-4"><i class="fas fa-pie-chart mr-2 text-blue-400"></i>Risk Grade Distribution</h3>
+        <canvas id="gradeChart" height="220"></canvas>
+      </div>
+      <div class="glass rounded-2xl p-5 lg:col-span-1">
+        <h3 class="text-sm font-semibold text-gray-300 mb-4"><i class="fas fa-chart-bar mr-2 text-emerald-400"></i>Approval Status</h3>
+        <canvas id="approvalChart" height="220"></canvas>
+      </div>
+      <div class="glass rounded-2xl p-5 lg:col-span-1">
+        <h3 class="text-sm font-semibold text-gray-300 mb-4"><i class="fas fa-chart-area mr-2 text-amber-400"></i>Credit Limit by Segment</h3>
+        <canvas id="segmentChart" height="220"></canvas>
+      </div>
+    </div>
+
+    <!-- Filter & Search Bar -->
+    <div class="glass rounded-2xl p-4 mb-4 flex flex-wrap items-center gap-3">
+      <div class="flex-1 min-w-[200px] relative">
+        <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-500"></i>
+        <input type="text" id="searchInput" placeholder="Search by merchant name, ID, or industry..." 
+               class="w-full bg-slate-800/50 border border-slate-700 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all">
+      </div>
+      <select id="gradeFilter" class="bg-slate-800/50 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500">
+        <option value="">All Grades</option>
+        <option value="A">Grade A</option>
+        <option value="B">Grade B</option>
+        <option value="C">Grade C</option>
+        <option value="D">Grade D</option>
+        <option value="E">Grade E</option>
+      </select>
+      <select id="statusFilter" class="bg-slate-800/50 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500">
+        <option value="">All Status</option>
+        <option value="Approved">Approved</option>
+        <option value="Under Review">Under Review</option>
+        <option value="Rejected">Rejected</option>
+      </select>
+      <select id="segmentFilter" class="bg-slate-800/50 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500">
+        <option value="">All Segments</option>
+        <option value="Retail">Retail</option>
+        <option value="Food & Beverage">Food & Beverage</option>
+        <option value="E-commerce">E-commerce</option>
+        <option value="Services">Services</option>
+        <option value="Manufacturing">Manufacturing</option>
+        <option value="Healthcare">Healthcare</option>
+      </select>
+      <button onclick="resetFilters()" class="px-4 py-2.5 bg-slate-700 hover:bg-slate-600 rounded-xl text-sm text-white transition-colors">
+        <i class="fas fa-undo mr-1"></i> Reset
+      </button>
+    </div>
+
+    <!-- Merchant Table -->
+    <div class="glass rounded-2xl overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-700/50 flex items-center justify-between">
+        <h3 class="text-sm font-semibold text-gray-300"><i class="fas fa-list mr-2 text-blue-400"></i>Merchant Portfolio</h3>
+        <div class="flex items-center gap-2">
+          <span class="text-xs text-gray-500" id="showingCount">Showing 0 merchants</span>
+          <button onclick="exportCSV()" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 rounded-lg text-xs text-white transition-colors">
+            <i class="fas fa-download mr-1"></i> Export CSV
+          </button>
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead>
+            <tr class="bg-slate-800/50 text-gray-400 text-xs uppercase tracking-wider">
+              <th class="px-6 py-3 text-left font-medium cursor-pointer hover:text-white" onclick="sortBy('name')">Merchant <i class="fas fa-sort ml-1"></i></th>
+              <th class="px-6 py-3 text-left font-medium cursor-pointer hover:text-white" onclick="sortBy('segment')">Segment <i class="fas fa-sort ml-1"></i></th>
+              <th class="px-6 py-3 text-right font-medium cursor-pointer hover:text-white" onclick="sortBy('monthlyVolume')">Monthly Vol <i class="fas fa-sort ml-1"></i></th>
+              <th class="px-6 py-3 text-right font-medium cursor-pointer hover:text-white" onclick="sortBy('avgTicket')">Avg Ticket <i class="fas fa-sort ml-1"></i></th>
+              <th class="px-6 py-3 text-center font-medium cursor-pointer hover:text-white" onclick="sortBy('refundRatio')">Refund % <i class="fas fa-sort ml-1"></i></th>
+              <th class="px-6 py-3 text-center font-medium cursor-pointer hover:text-white" onclick="sortBy('chargebackRatio')">Chargeback % <i class="fas fa-sort ml-1"></i></th>
+              <th class="px-6 py-3 text-center font-medium cursor-pointer hover:text-white" onclick="sortBy('riskScore')">Risk Score <i class="fas fa-sort ml-1"></i></th>
+              <th class="px-6 py-3 text-center font-medium cursor-pointer hover:text-white" onclick="sortBy('grade')">Grade <i class="fas fa-sort ml-1"></i></th>
+              <th class="px-6 py-3 text-right font-medium cursor-pointer hover:text-white" onclick="sortBy('creditLimit')">Credit Limit <i class="fas fa-sort ml-1"></i></th>
+              <th class="px-6 py-3 text-center font-medium cursor-pointer hover:text-white" onclick="sortBy('status')">Status <i class="fas fa-sort ml-1"></i></th>
+              <th class="px-6 py-3 text-center font-medium">Action</th>
+            </tr>
+          </thead>
+          <tbody id="merchantTableBody" class="divide-y divide-slate-700/30">
+            <!-- Rows injected by JS -->
+          </tbody>
+        </table>
+      </div>
+      <div class="px-6 py-3 border-t border-slate-700/50 flex items-center justify-between">
+        <button onclick="changePage(-1)" id="prevBtn" class="px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg text-xs text-white disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
+          <i class="fas fa-chevron-left mr-1"></i> Previous
+        </button>
+        <span class="text-xs text-gray-400" id="pageInfo">Page 1 of 1</span>
+        <button onclick="changePage(1)" id="nextBtn" class="px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg text-xs text-white disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
+          Next <i class="fas fa-chevron-right ml-1"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Methodology Section -->
+    <div class="glass rounded-2xl p-6 mt-6">
+      <h3 class="text-sm font-semibold text-gray-300 mb-4"><i class="fas fa-cogs mr-2 text-cyan-400"></i>Scorecard Methodology</h3>
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-xs text-gray-400">
+        <div class="bg-slate-800/50 rounded-xl p-4">
+          <div class="font-semibold text-white mb-2"><i class="fas fa-coins mr-1 text-emerald-400"></i> Payment Volume (25%)</div>
+          <p>Monthly GMV, transaction count, and growth trajectory over 12 months.</p>
+        </div>
+        <div class="bg-slate-800/50 rounded-xl p-4">
+          <div class="font-semibold text-white mb-2"><i class="fas fa-undo mr-1 text-amber-400"></i> Refund & Chargeback (20%)</div>
+          <p>Refund ratio, chargeback ratio, and dispute resolution patterns.</p>
+        </div>
+        <div class="bg-slate-800/50 rounded-xl p-4">
+          <div class="font-semibold text-white mb-2"><i class="fas fa-university mr-1 text-blue-400"></i> Bank Statement Health (25%)</div>
+          <p>Inflow consistency, average balance, NSF events, and seasonality index.</p>
+        </div>
+        <div class="bg-slate-800/50 rounded-xl p-4">
+          <div class="font-semibold text-white mb-2"><i class="fas fa-hand-holding-usd mr-1 text-purple-400"></i> Repayment Capacity (30%)</div>
+          <p>Existing debt service ratio, DSCR, and cashflow coverage metrics.</p>
+        </div>
+      </div>
+      <div class="mt-4 p-4 bg-slate-800/30 rounded-xl text-xs text-gray-400">
+        <strong class="text-white">Credit Limit Formula:</strong> Base Limit = (Monthly Volume × 0.3) + (Bank Inflow × 0.2) − (Chargeback Penalty) − (Refund Penalty). Grade A = 1.5× multiplier, B = 1.2×, C = 1.0×, D = 0.5×, E = 0×. Approval requires Grade A/B/C with DSCR ≥ 1.2x and Chargeback < 1.5%.
+      </div>
+    </div>
+  </div>
+
+  <!-- Merchant Detail Modal -->
+  <div id="detailModal" class="fixed inset-0 z-50 hidden">
+    <div class="modal-overlay absolute inset-0" onclick="closeModal()"></div>
+    <div class="absolute inset-4 md:inset-10 lg:inset-20 bg-slate-900 rounded-2xl border border-slate-700 overflow-hidden flex flex-col fade-in">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-slate-700/50">
+        <h3 class="text-lg font-bold text-white" id="modalTitle">Merchant Details</h3>
+        <button onclick="closeModal()" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-gray-400 hover:text-white transition-colors">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+      <div class="flex-1 overflow-y-auto p-6" id="modalContent">
+        <!-- Content injected by JS -->
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==================== SYNTHETIC DATA GENERATION ====================
+    const SEGMENTS = ['Retail', 'Food & Beverage', 'E-commerce', 'Services', 'Manufacturing', 'Healthcare'];
+    const INDUSTRIES = {
+      'Retail': ['Electronics Store', 'Clothing Boutique', 'Supermarket', 'Furniture Store', 'Jewelry Shop', 'Sporting Goods', 'Bookstore', 'Toy Store'],
+      'Food & Beverage': ['Restaurant', 'Cafe', 'Bakery', 'Food Truck', 'Catering Service', 'Bar & Grill', 'Ice Cream Shop', 'Juice Bar'],
+      'E-commerce': ['Online Fashion', 'Digital Goods', 'Marketplace Seller', 'Subscription Box', 'Dropshipping', 'Electronics E-store', 'Health Supplements', 'Home Decor Online'],
+      'Services': ['Consulting Firm', 'Digital Agency', 'Law Practice', 'Accounting Firm', 'Marketing Agency', 'IT Services', 'Design Studio', 'Recruitment Agency'],
+      'Manufacturing': ['Textile Factory', 'Food Processing', 'Metal Works', 'Plastic Molding', 'Woodworking', 'Chemical Products', 'Auto Parts', 'Packaging'],
+      'Healthcare': ['Pharmacy', 'Dental Clinic', 'Medical Supplies', 'Home Care', 'Diagnostic Lab', 'Physiotherapy', 'Optical Store', 'Wellness Center']
+    };
+    const CITIES = ['New York, NY', 'Los Angeles, CA', 'Chicago, IL', 'Houston, TX', 'Phoenix, AZ', 'Philadelphia, PA', 'San Antonio, TX', 'San Diego, CA', 'Dallas, TX', 'San Jose, CA', 'Austin, TX', 'Jacksonville, FL', 'Fort Worth, TX', 'Columbus, OH', 'Charlotte, NC', 'San Francisco, CA', 'Indianapolis, IN', 'Seattle, WA', 'Denver, CO', 'Washington, DC'];
+
+    const FIRST_NAMES = ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon', 'Zeta', 'Eta', 'Theta', 'Iota', 'Kappa', 'Lambda', 'Mu', 'Nu', 'Xi', 'Omicron', 'Pi', 'Rho', 'Sigma', 'Tau', 'Upsilon', 'Phi', 'Chi', 'Psi', 'Omega', 'Apex', 'Nova', 'Zenith', 'Prism', 'Vertex', 'Orbit', 'Nexus', 'Pulse', 'Vortex', 'Helix', 'Cipher', 'Axiom', 'Flux', 'Quantum', 'Stellar', 'Catalyst'];
+    const LAST_NAMES = ['Solutions', 'Group', 'Enterprises', 'Holdings', 'Partners', 'Ventures', 'Industries', 'Corp', 'Systems', 'Dynamics', 'Innovations', 'Technologies', 'Services', 'Logistics', 'Trading', 'Manufacturing', 'Retail', 'Distributors', 'Imports', 'Exports', 'Agency', 'Collective', 'Alliance', 'Network', 'Hub', 'Market', 'Store', 'Shop', 'Boutique', 'Center', 'Plaza', 'Mall', 'Outlet', 'Depot', 'Warehouse', 'Mart', ' Bazaar', 'Exchange', 'Emporium', 'Gallery'];
+
+    function randomInt(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+    function randomFloat(min, max, decimals = 2) { return parseFloat((Math.random() * (max - min) + min).toFixed(decimals)); }
+    function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+    function formatCurrency(n) { return '$' + n.toLocaleString('en-US', {maximumFractionDigits: 0}); }
+    function formatPercent(n) { return n.toFixed(2) + '%'; }
+
+    function generateMerchant(id) {
+      const segment = pick(SEGMENTS);
+      const industry = pick(INDUSTRIES[segment]);
+      const name = `${pick(FIRST_NAMES)} ${pick(LAST_NAMES)}`;
+
+      let monthlyVolume = randomInt(15000, 500000);
+      if (segment === 'E-commerce') monthlyVolume = randomInt(50000, 800000);
+      if (segment === 'Retail') monthlyVolume = randomInt(30000, 400000);
+      if (segment === 'Manufacturing') monthlyVolume = randomInt(100000, 1000000);
+
+      const avgTicket = randomInt(15, 500);
+      const refundRatio = randomFloat(0.5, 12.0);
+      const chargebackRatio = randomFloat(0.1, 5.0);
+      const settlementDays = randomInt(1, 7);
+
+      const bankInflow = Math.round(monthlyVolume * randomFloat(0.7, 1.1));
+      const avgBankBalance = randomInt(5000, 200000);
+      const nsfCount = randomInt(0, 8);
+      const seasonalityIndex = randomFloat(0.6, 1.5);
+
+      const existingDebt = randomInt(0, 500000);
+      const monthlyDebtService = existingDebt > 0 ? Math.round(existingDebt * randomFloat(0.01, 0.05)) : 0;
+      const dscr = monthlyDebtService > 0 ? randomFloat(0.8, 3.5) : randomFloat(1.5, 4.0);
+
+      const businessAge = randomInt(6, 360);
+      const paymentHistoryScore = randomInt(40, 100);
+
+      const volumeScore = Math.min(100, (monthlyVolume / 500000) * 100);
+      const refundScore = Math.max(0, 100 - (refundRatio * 8));
+      const chargebackScore = Math.max(0, 100 - (chargebackRatio * 20));
+      const bankHealthScore = Math.min(100, (avgBankBalance / 100000) * 50 + (bankInflow / monthlyVolume) * 30 + (10 - nsfCount) * 5);
+      const repaymentScore = Math.min(100, dscr * 25 + (existingDebt === 0 ? 20 : 0));
+      const stabilityScore = Math.min(100, (businessAge / 120) * 60 + paymentHistoryScore * 0.4);
+
+      const riskScore = Math.round(
+        (100 - volumeScore) * 0.20 +
+        (100 - refundScore) * 0.15 +
+        (100 - chargebackScore) * 0.15 +
+        (100 - bankHealthScore) * 0.20 +
+        (100 - repaymentScore) * 0.20 +
+        (100 - stabilityScore) * 0.10
+      );
+
+      let grade;
+      if (riskScore <= 25) grade = 'A';
+      else if (riskScore <= 40) grade = 'B';
+      else if (riskScore <= 55) grade = 'C';
+      else if (riskScore <= 75) grade = 'D';
+      else grade = 'E';
+
+      let baseLimit = Math.round(
+        (monthlyVolume * 0.3) +
+        (bankInflow * 0.2) -
+        (chargebackRatio * monthlyVolume * 0.05) -
+        (refundRatio * monthlyVolume * 0.02)
+      );
+
+      const gradeMultipliers = { 'A': 1.5, 'B': 1.2, 'C': 1.0, 'D': 0.5, 'E': 0 };
+      let creditLimit = Math.round(baseLimit * gradeMultipliers[grade]);
+      creditLimit = Math.max(0, Math.min(creditLimit, 2000000));
+
+      let status;
+      if (grade === 'A' || grade === 'B') {
+        status = dscr >= 1.2 && chargebackRatio < 1.5 && nsfCount <= 2 ? 'Approved' : 'Under Review';
+      } else if (grade === 'C') {
+        status = dscr >= 1.5 && chargebackRatio < 1.0 && nsfCount === 0 ? 'Approved' : 'Under Review';
+      } else {
+        status = 'Rejected';
+      }
+
+      const monthlyHistory = [];
+      const baseVol = monthlyVolume;
+      for (let i = 0; i < 12; i++) {
+        const variation = randomFloat(0.7, 1.3);
+        const seasonalFactor = 1 + 0.2 * Math.sin((i / 12) * 2 * Math.PI);
+        monthlyHistory.push(Math.round(baseVol * variation * seasonalFactor));
+      }
+
+      return {
+        id: `MERCH-${String(id).padStart(4, '0')}`,
+        name,
+        segment,
+        industry,
+        city: pick(CITIES),
+        monthlyVolume,
+        avgTicket,
+        refundRatio,
+        chargebackRatio,
+        settlementDays,
+        bankInflow,
+        avgBankBalance,
+        nsfCount,
+        seasonalityIndex,
+        existingDebt,
+        monthlyDebtService,
+        dscr,
+        businessAge,
+        paymentHistoryScore,
+        volumeScore: Math.round(volumeScore),
+        refundScore: Math.round(refundScore),
+        chargebackScore: Math.round(chargebackScore),
+        bankHealthScore: Math.round(bankHealthScore),
+        repaymentScore: Math.round(repaymentScore),
+        stabilityScore: Math.round(stabilityScore),
+        riskScore,
+        grade,
+        baseLimit,
+        creditLimit,
+        status,
+        monthlyHistory,
+        incorporationDate: new Date(Date.now() - businessAge * 30 * 24 * 60 * 60 * 1000).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
+      };
+    }
+
+    const merchants = [];
+    for (let i = 1; i <= 500; i++) {
+      merchants.push(generateMerchant(i));
+    }
+
+    let filteredMerchants = [...merchants];
+    let currentPage = 1;
+    const pageSize = 15;
+    let sortField = 'riskScore';
+    let sortAsc = true;
+
+    function updateKPIs() {
+      const approved = merchants.filter(m => m.status === 'Approved');
+      const total = merchants.length;
+
+      document.getElementById('totalMerchants').textContent = total.toLocaleString();
+
+      const avgLimit = approved.length > 0 ? approved.reduce((s, m) => s + m.creditLimit, 0) / approved.length : 0;
+      document.getElementById('avgCreditLimit').textContent = formatCurrency(avgLimit);
+
+      const rate = total > 0 ? (approved.length / total * 100).toFixed(1) : 0;
+      document.getElementById('approvalRate').textContent = rate + '%';
+
+      const gradeWeights = { 'A': 1, 'B': 2, 'C': 3, 'D': 4, 'E': 5 };
+      const avgWeight = merchants.reduce((s, m) => s + gradeWeights[m.grade], 0) / total;
+      let riskLabel = 'Low';
+      if (avgWeight > 2.5) riskLabel = 'Medium';
+      if (avgWeight > 3.5) riskLabel = 'High';
+      document.getElementById('portfolioRisk').textContent = riskLabel;
+    }
+
+    let gradeChart, approvalChart, segmentChart;
+
+    function initCharts() {
+      const gradeCounts = { 'A': 0, 'B': 0, 'C': 0, 'D': 0, 'E': 0 };
+      merchants.forEach(m => gradeCounts[m.grade]++);
+
+      gradeChart = new Chart(document.getElementById('gradeChart'), {
+        type: 'doughnut',
+        data: {
+          labels: ['Grade A (Prime)', 'Grade B (Good)', 'Grade C (Fair)', 'Grade D (Weak)', 'Grade E (Poor)'],
+          datasets: [{
+            data: [gradeCounts.A, gradeCounts.B, gradeCounts.C, gradeCounts.D, gradeCounts.E],
+            backgroundColor: ['#10b981', '#3b82f6', '#f59e0b', '#ef4444', '#7c3aed'],
+            borderWidth: 0,
+            hoverOffset: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'bottom', labels: { color: '#94a3b8', font: { size: 10 }, boxWidth: 12, padding: 8 } }
+          },
+          cutout: '65%'
+        }
+      });
+
+      const statusCounts = { 'Approved': 0, 'Under Review': 0, 'Rejected': 0 };
+      merchants.forEach(m => statusCounts[m.status]++);
+
+      approvalChart = new Chart(document.getElementById('approvalChart'), {
+        type: 'bar',
+        data: {
+          labels: ['Approved', 'Under Review', 'Rejected'],
+          datasets: [{
+            data: [statusCounts.Approved, statusCounts['Under Review'], statusCounts.Rejected],
+            backgroundColor: ['#10b981', '#f59e0b', '#ef4444'],
+            borderRadius: 6,
+            barThickness: 40
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8', font: { size: 10 } } },
+            x: { grid: { display: false }, ticks: { color: '#94a3b8', font: { size: 10 } } }
+          }
+        }
+      });
+
+      segmentChart = new Chart(document.getElementById('segmentChart'), {
+        type: 'bar',
+        data: {
+          labels: SEGMENTS,
+          datasets: [{
+            label: 'Avg Credit Limit',
+            data: SEGMENTS.map(s => {
+              const approved = merchants.filter(m => m.segment === s && m.status === 'Approved');
+              return approved.length > 0 ? approved.reduce((sum, m) => sum + m.creditLimit, 0) / approved.length : 0;
+            }),
+            backgroundColor: '#06b6d4',
+            borderRadius: 6,
+            barThickness: 20
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8', font: { size: 10 }, callback: v => '$' + (v/1000).toFixed(0) + 'k' } },
+            x: { grid: { display: false }, ticks: { color: '#94a3b8', font: { size: 9 }, maxRotation: 45 } }
+          }
+        }
+      });
+    }
+
+    function getGradeClass(grade) {
+      return { 'A': 'grade-A', 'B': 'grade-B', 'C': 'grade-C', 'D': 'grade-D', 'E': 'grade-E' }[grade];
+    }
+
+    function getStatusClass(status) {
+      return { 'Approved': 'status-approved', 'Under Review': 'status-review', 'Rejected': 'status-rejected' }[status];
+    }
+
+    function getRiskBarColor(score) {
+      if (score <= 25) return 'bg-emerald-500';
+      if (score <= 40) return 'bg-blue-500';
+      if (score <= 55) return 'bg-amber-500';
+      if (score <= 75) return 'bg-orange-500';
+      return 'bg-red-500';
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById('merchantTableBody');
+      tbody.innerHTML = '';
+
+      const start = (currentPage - 1) * pageSize;
+      const end = start + pageSize;
+      const pageData = filteredMerchants.slice(start, end);
+
+      pageData.forEach((m) => {
+        const row = document.createElement('tr');
+        row.className = 'merchant-row border-b border-slate-700/20';
+        row.innerHTML = `
+          <td class="px-6 py-4">
+            <div class="flex items-center gap-3">
+              <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-slate-700 to-slate-600 flex items-center justify-center text-xs font-bold text-white">
+                ${m.name.split(' ').map(w => w[0]).join('').substring(0, 2)}
+              </div>
+              <div>
+                <div class="text-sm font-medium text-white">${m.name}</div>
+                <div class="text-xs text-gray-500">${m.id} · ${m.industry}</div>
+              </div>
+            </div>
+          </td>
+          <td class="px-6 py-4 text-sm text-gray-300">${m.segment}</td>
+          <td class="px-6 py-4 text-sm text-gray-300 text-right font-mono">${formatCurrency(m.monthlyVolume)}</td>
+          <td class="px-6 py-4 text-sm text-gray-300 text-right font-mono">${formatCurrency(m.avgTicket)}</td>
+          <td class="px-6 py-4 text-sm text-gray-300 text-center">${formatPercent(m.refundRatio)}</td>
+          <td class="px-6 py-4 text-sm text-gray-300 text-center">${formatPercent(m.chargebackRatio)}</td>
+          <td class="px-6 py-4">
+            <div class="flex items-center gap-2">
+              <div class="flex-1 h-2 bg-slate-700 rounded-full overflow-hidden">
+                <div class="h-full ${getRiskBarColor(m.riskScore)} rounded-full" style="width: ${m.riskScore}%"></div>
+              </div>
+              <span class="text-xs font-mono text-gray-400 w-8 text-right">${m.riskScore}</span>
+            </div>
+          </td>
+          <td class="px-6 py-4 text-center">
+            <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg ${getGradeClass(m.grade)} text-white text-sm font-bold shadow-lg">
+              ${m.grade}
+            </span>
+          </td>
+          <td class="px-6 py-4 text-sm text-white text-right font-mono font-semibold">${formatCurrency(m.creditLimit)}</td>
+          <td class="px-6 py-4 text-center">
+            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium text-white ${getStatusClass(m.status)}">
+              ${m.status === 'Under Review' ? '<i class="fas fa-clock mr-1"></i>' : m.status === 'Approved' ? '<i class="fas fa-check mr-1"></i>' : '<i class="fas fa-times mr-1"></i>'} ${m.status}
+            </span>
+          </td>
+          <td class="px-6 py-4 text-center">
+            <button onclick="openModal('${m.id}')" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-blue-600 flex items-center justify-center text-gray-400 hover:text-white transition-all">
+              <i class="fas fa-eye text-xs"></i>
+            </button>
+          </td>
+        `;
+        tbody.appendChild(row);
+      });
+
+      document.getElementById('showingCount').textContent = `Showing ${filteredMerchants.length} merchants`;
+      document.getElementById('pageInfo').textContent = `Page ${currentPage} of ${Math.max(1, Math.ceil(filteredMerchants.length / pageSize))}`;
+      document.getElementById('prevBtn').disabled = currentPage === 1;
+      document.getElementById('nextBtn').disabled = currentPage >= Math.ceil(filteredMerchants.length / pageSize);
+    }
+
+    function applyFilters() {
+      const search = document.getElementById('searchInput').value.toLowerCase();
+      const grade = document.getElementById('gradeFilter').value;
+      const status = document.getElementById('statusFilter').value;
+      const segment = document.getElementById('segmentFilter').value;
+
+      filteredMerchants = merchants.filter(m => {
+        const matchesSearch = !search || 
+          m.name.toLowerCase().includes(search) || 
+          m.id.toLowerCase().includes(search) ||
+          m.industry.toLowerCase().includes(search) ||
+          m.segment.toLowerCase().includes(search);
+        const matchesGrade = !grade || m.grade === grade;
+        const matchesStatus = !status || m.status === status;
+        const matchesSegment = !segment || m.segment === segment;
+        return matchesSearch && matchesGrade && matchesStatus && matchesSegment;
+      });
+
+      filteredMerchants.sort((a, b) => {
+        let va = a[sortField], vb = b[sortField];
+        if (typeof va === 'string') { va = va.toLowerCase(); vb = vb.toLowerCase(); }
+        if (va < vb) return sortAsc ? -1 : 1;
+        if (va > vb) return sortAsc ? 1 : -1;
+        return 0;
+      });
+
+      currentPage = 1;
+      renderTable();
+    }
+
+    function sortBy(field) {
+      if (sortField === field) { sortAsc = !sortAsc; }
+      else { sortField = field; sortAsc = true; }
+      applyFilters();
+    }
+
+    function resetFilters() {
+      document.getElementById('searchInput').value = '';
+      document.getElementById('gradeFilter').value = '';
+      document.getElementById('statusFilter').value = '';
+      document.getElementById('segmentFilter').value = '';
+      applyFilters();
+    }
+
+    function changePage(delta) {
+      const maxPage = Math.ceil(filteredMerchants.length / pageSize);
+      const newPage = currentPage + delta;
+      if (newPage >= 1 && newPage <= maxPage) { currentPage = newPage; renderTable(); }
+    }
+
+    function openModal(merchantId) {
+      const m = merchants.find(x => x.id === merchantId);
+      if (!m) return;
+
+      document.getElementById('modalTitle').textContent = `${m.name} — ${m.id}`;
+
+      const content = document.getElementById('modalContent');
+      content.innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="space-y-4">
+            <div class="glass rounded-xl p-5">
+              <div class="flex items-center gap-4 mb-4">
+                <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-500 to-cyan-400 flex items-center justify-center text-2xl font-bold text-white">
+                  ${m.name.split(' ').map(w => w[0]).join('').substring(0, 2)}
+                </div>
+                <div>
+                  <h4 class="text-lg font-bold text-white">${m.name}</h4>
+                  <p class="text-sm text-gray-400">${m.industry} · ${m.segment}</p>
+                  <p class="text-xs text-gray-500"><i class="fas fa-map-marker-alt mr-1"></i>${m.city}</p>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-3 text-xs">
+                <div class="bg-slate-800/50 rounded-lg p-3">
+                  <div class="text-gray-500 mb-1">Incorporation</div>
+                  <div class="text-white font-medium">${m.incorporationDate}</div>
+                </div>
+                <div class="bg-slate-800/50 rounded-lg p-3">
+                  <div class="text-gray-500 mb-1">Business Age</div>
+                  <div class="text-white font-medium">${Math.floor(m.businessAge / 12)} yrs ${m.businessAge % 12} mo</div>
+                </div>
+                <div class="bg-slate-800/50 rounded-lg p-3">
+                  <div class="text-gray-500 mb-1">Settlement</div>
+                  <div class="text-white font-medium">T+${m.settlementDays} days</div>
+                </div>
+                <div class="bg-slate-800/50 rounded-lg p-3">
+                  <div class="text-gray-500 mb-1">Seasonality</div>
+                  <div class="text-white font-medium">${m.seasonalityIndex.toFixed(2)}x</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="glass rounded-xl p-5">
+              <h5 class="text-sm font-semibold text-white mb-3"><i class="fas fa-gavel mr-2 text-amber-400"></i>Decision Summary</h5>
+              <div class="space-y-3">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs text-gray-400">Risk Grade</span>
+                  <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg ${getGradeClass(m.grade)} text-white text-sm font-bold">${m.grade}</span>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span class="text-xs text-gray-400">Credit Limit</span>
+                  <span class="text-sm font-bold text-white">${formatCurrency(m.creditLimit)}</span>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span class="text-xs text-gray-400">Status</span>
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium text-white ${getStatusClass(m.status)}">${m.status}</span>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span class="text-xs text-gray-400">Base Limit</span>
+                  <span class="text-xs text-gray-300">${formatCurrency(m.baseLimit)}</span>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span class="text-xs text-gray-400">Grade Multiplier</span>
+                  <span class="text-xs text-gray-300">${m.grade === 'A' ? '1.5x' : m.grade === 'B' ? '1.2x' : m.grade === 'C' ? '1.0x' : m.grade === 'D' ? '0.5x' : '0.0x'}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-4">
+            <div class="glass rounded-xl p-5">
+              <h5 class="text-sm font-semibold text-white mb-4"><i class="fas fa-chart-pie mr-2 text-blue-400"></i>Component Scores</h5>
+              <div class="space-y-4">
+                ${renderScoreBar('Payment Volume (25%)', m.volumeScore, 'bg-blue-500')}
+                ${renderScoreBar('Refund Health (15%)', m.refundScore, 'bg-amber-500')}
+                ${renderScoreBar('Chargeback Health (15%)', m.chargebackScore, 'bg-orange-500')}
+                ${renderScoreBar('Bank Statement (20%)', m.bankHealthScore, 'bg-cyan-500')}
+                ${renderScoreBar('Repayment Capacity (20%)', m.repaymentScore, 'bg-purple-500')}
+                ${renderScoreBar('Stability (10%)', m.stabilityScore, 'bg-emerald-500')}
+              </div>
+              <div class="mt-4 pt-4 border-t border-slate-700/30">
+                <div class="flex items-center justify-between">
+                  <span class="text-sm font-semibold text-white">Overall Risk Score</span>
+                  <span class="text-lg font-bold ${m.riskScore <= 40 ? 'text-emerald-400' : m.riskScore <= 55 ? 'text-amber-400' : 'text-red-400'}">${m.riskScore}/100</span>
+                </div>
+                <div class="mt-2 h-3 bg-slate-700 rounded-full overflow-hidden">
+                  <div class="h-full ${getRiskBarColor(m.riskScore)} rounded-full transition-all duration-1000" style="width: ${m.riskScore}%"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="glass rounded-xl p-5">
+              <h5 class="text-sm font-semibold text-white mb-3"><i class="fas fa-money-bill-wave mr-2 text-emerald-400"></i>Financial Snapshot</h5>
+              <div class="grid grid-cols-2 gap-3">
+                <div class="bg-slate-800/50 rounded-lg p-3">
+                  <div class="text-xs text-gray-500 mb-1">Monthly Volume</div>
+                  <div class="text-sm font-bold text-white">${formatCurrency(m.monthlyVolume)}</div>
+                </div>
+                <div class="bg-slate-800/50 rounded-lg p-3">
+                  <div class="text-xs text-gray-500 mb-1">Bank Inflow</div>
+                  <div class="text-sm font-bold text-white">${formatCurrency(m.bankInflow)}</div>
+                </div>
+                <div class="bg-slate-800/50 rounded-lg p-3">
+                  <div class="text-xs text-gray-500 mb-1">Avg Balance</div>
+                  <div class="text-sm font-bold text-white">${formatCurrency(m.avgBankBalance)}</div>
+                </div>
+                <div class="bg-slate-800/50 rounded-lg p-3">
+                  <div class="text-xs text-gray-500 mb-1">Avg Ticket</div>
+                  <div class="text-sm font-bold text-white">${formatCurrency(m.avgTicket)}</div>
+                </div>
+                <div class="bg-slate-800/50 rounded-lg p-3">
+                  <div class="text-xs text-gray-500 mb-1">Existing Debt</div>
+                  <div class="text-sm font-bold text-white">${formatCurrency(m.existingDebt)}</div>
+                </div>
+                <div class="bg-slate-800/50 rounded-lg p-3">
+                  <div class="text-xs text-gray-500 mb-1">Monthly Debt Svc</div>
+                  <div class="text-sm font-bold text-white">${formatCurrency(m.monthlyDebtService)}</div>
+                </div>
+              </div>
+              <div class="mt-3 flex items-center justify-between bg-slate-800/50 rounded-lg p-3">
+                <span class="text-xs text-gray-500">Debt Service Coverage Ratio (DSCR)</span>
+                <span class="text-sm font-bold ${m.dscr >= 1.5 ? 'text-emerald-400' : m.dscr >= 1.2 ? 'text-amber-400' : 'text-red-400'}">${m.dscr.toFixed(2)}x</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-4">
+            <div class="glass rounded-xl p-5">
+              <h5 class="text-sm font-semibold text-white mb-3"><i class="fas fa-chart-line mr-2 text-cyan-400"></i>12-Month Volume Trend</h5>
+              <canvas id="historyChart" height="180"></canvas>
+            </div>
+
+            <div class="glass rounded-xl p-5">
+              <h5 class="text-sm font-semibold text-white mb-3"><i class="fas fa-exclamation-triangle mr-2 text-red-400"></i>Risk Flags</h5>
+              <div class="space-y-2">
+                ${m.chargebackRatio > 1.5 ? `<div class="flex items-center gap-2 text-xs text-red-400 bg-red-500/10 rounded-lg p-2"><i class="fas fa-times-circle"></i> High chargeback ratio (${formatPercent(m.chargebackRatio)})</div>` : `<div class="flex items-center gap-2 text-xs text-emerald-400 bg-emerald-500/10 rounded-lg p-2"><i class="fas fa-check-circle"></i> Chargeback ratio within limits</div>`}
+                ${m.refundRatio > 8 ? `<div class="flex items-center gap-2 text-xs text-red-400 bg-red-500/10 rounded-lg p-2"><i class="fas fa-times-circle"></i> High refund ratio (${formatPercent(m.refundRatio)})</div>` : `<div class="flex items-center gap-2 text-xs text-emerald-400 bg-emerald-500/10 rounded-lg p-2"><i class="fas fa-check-circle"></i> Refund ratio acceptable</div>`}
+                ${m.nsfCount > 2 ? `<div class="flex items-center gap-2 text-xs text-red-400 bg-red-500/10 rounded-lg p-2"><i class="fas fa-times-circle"></i> ${m.nsfCount} NSF events in last 12mo</div>` : `<div class="flex items-center gap-2 text-xs text-emerald-400 bg-emerald-500/10 rounded-lg p-2"><i class="fas fa-check-circle"></i> Clean bank statement history</div>`}
+                ${m.dscr < 1.2 ? `<div class="flex items-center gap-2 text-xs text-red-400 bg-red-500/10 rounded-lg p-2"><i class="fas fa-times-circle"></i> Low DSCR (${m.dscr.toFixed(2)}x)</div>` : `<div class="flex items-center gap-2 text-xs text-emerald-400 bg-emerald-500/10 rounded-lg p-2"><i class="fas fa-check-circle"></i> Healthy DSCR (${m.dscr.toFixed(2)}x)</div>`}
+                ${m.businessAge < 24 ? `<div class="flex items-center gap-2 text-xs text-amber-400 bg-amber-500/10 rounded-lg p-2"><i class="fas fa-exclamation-circle"></i> Business < 2 years old</div>` : `<div class="flex items-center gap-2 text-xs text-emerald-400 bg-emerald-500/10 rounded-lg p-2"><i class="fas fa-check-circle"></i> Established business (${Math.floor(m.businessAge/12)}+ years)</div>`}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('detailModal').classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+
+      setTimeout(() => {
+        const ctx = document.getElementById('historyChart');
+        if (ctx) {
+          new Chart(ctx, {
+            type: 'line',
+            data: {
+              labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+              datasets: [{
+                label: 'Monthly Volume',
+                data: m.monthlyHistory,
+                borderColor: '#3b82f6',
+                backgroundColor: 'rgba(59,130,246,0.1)',
+                fill: true,
+                tension: 0.4,
+                pointRadius: 3,
+                pointBackgroundColor: '#3b82f6'
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: { legend: { display: false } },
+              scales: {
+                y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8', font: { size: 9 }, callback: v => '$' + (v/1000).toFixed(0) + 'k' } },
+                x: { grid: { display: false }, ticks: { color: '#94a3b8', font: { size: 9 } } }
+              }
+            }
+          });
+        }
+      }, 50);
+    }
+
+    function renderScoreBar(label, score, colorClass) {
+      return `
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs text-gray-400">${label}</span>
+            <span class="text-xs font-mono text-gray-300">${score}/100</span>
+          </div>
+          <div class="h-2 bg-slate-700 rounded-full overflow-hidden">
+            <div class="h-full ${colorClass} rounded-full transition-all duration-1000" style="width: ${score}%"></div>
+          </div>
+        </div>
+      `;
+    }
+
+    function closeModal() {
+      document.getElementById('detailModal').classList.add('hidden');
+      document.body.style.overflow = '';
+    }
+
+    function exportCSV() {
+      const headers = ['ID', 'Name', 'Segment', 'Industry', 'City', 'MonthlyVolume', 'AvgTicket', 'RefundRatio', 'ChargebackRatio', 'SettlementDays', 'BankInflow', 'AvgBankBalance', 'NSFCount', 'SeasonalityIndex', 'ExistingDebt', 'MonthlyDebtService', 'DSCR', 'BusinessAgeMonths', 'RiskScore', 'Grade', 'CreditLimit', 'Status'];
+      const rows = filteredMerchants.map(m => [
+        m.id, m.name, m.segment, m.industry, m.city,
+        m.monthlyVolume, m.avgTicket, m.refundRatio, m.chargebackRatio, m.settlementDays,
+        m.bankInflow, m.avgBankBalance, m.nsfCount, m.seasonalityIndex,
+        m.existingDebt, m.monthlyDebtService, m.dscr, m.businessAge,
+        m.riskScore, m.grade, m.creditLimit, m.status
+      ]);
+
+      const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'merchant_credit_scorecard.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function updateClock() {
+      document.getElementById('currentTime').textContent = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      updateKPIs();
+      initCharts();
+      applyFilters();
+      updateClock();
+      setInterval(updateClock, 60000);
+
+      document.getElementById('searchInput').addEventListener('input', applyFilters);
+      document.getElementById('gradeFilter').addEventListener('change', applyFilters);
+      document.getElementById('statusFilter').addEventListener('change', applyFilters);
+      document.getElementById('segmentFilter').addEventListener('change', applyFilters);
+    });
+  </script>
+</body>
+</html>
